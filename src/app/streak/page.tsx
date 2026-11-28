@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useApi, api } from "@/lib/client";
 import { fmtDate, parseYmd, ymd } from "@/lib/dates";
-import { MILESTONES, isDone, type DayEntry, type Tracker } from "@/lib/streak";
+import { MILESTONES, computeStreak, isDone, type DayEntry, type Tracker } from "@/lib/streak";
 import { Modal, SetupError } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { Check, ChevronLeft, ChevronRight, Flame, Minus, Pencil, Plus, RotateCcw, Trash2, Trophy } from "lucide-react";
@@ -12,8 +12,25 @@ type Data = { today: string; trackers: Row[] };
 
 const fmtAmt = (n: number) => String(Math.round(n * 100) / 100);
 
+function applyDay(data: Data, id: string, b: Record<string, any>): Data {
+  return {
+    ...data,
+    trackers: data.trackers.map((t) => {
+      if (t.id !== id) return t;
+      const old = t.entries.find((e) => e.day === b.day);
+      const rest = t.entries.filter((e) => e.day !== b.day);
+      let entry: DayEntry | null = null;
+      if (b.clear) entry = null;
+      else if (t.kind === "check") entry = { day: b.day, status: b.status };
+      else entry = { day: b.day, amount: Math.round(Math.max(0, "add" in b ? (old?.amount ?? 0) + Number(b.add) : Number(b.amount)) * 100) / 100 };
+      const entries = entry ? [...rest, entry] : rest;
+      return { ...t, entries, ...computeStreak(t, entries, data.today) };
+    }),
+  };
+}
+
 export default function StreakPage() {
-  const { data, error } = useApi<Data>("/api/streak");
+  const { data, error, setData, reload } = useApi<Data>("/api/streak");
   const [sel, setSel] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<Tracker> | null>(null);
@@ -23,12 +40,16 @@ export default function StreakPage() {
   if (!data) return <div className="card h-72 animate-pulse" />;
   const t = data.trackers.find((x) => x.id === sel) || data.trackers[0];
 
+  // Optimistic: the screen changes instantly, the save happens in the background.
   async function day(body: Record<string, unknown>, msg?: string) {
+    const id = t!.id;
+    setData((cur) => (cur ? applyDay(cur, id, body) : cur));
+    if (msg) toast(msg);
     try {
-      await api("/api/streak", "POST", { action: "day", trackerId: t!.id, ...body });
-      if (msg) toast(msg);
+      await api("/api/streak", "POST", { action: "day", trackerId: id, ...body }, { silent: true });
     } catch (e) {
-      toast((e as Error).message, "err");
+      toast(`Not saved: ${(e as Error).message}`, "err");
+      reload();
     }
   }
 

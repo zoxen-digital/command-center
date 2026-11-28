@@ -68,7 +68,7 @@ export default function NotesPage() {
               ) : (
                 <div onClick={() => setEditing(n._id)} className="cursor-text">
                   {n.title && <div className="font-bold text-heading mb-1">{n.title}</div>}
-                  <div className="text-sm whitespace-pre-wrap break-words">{n.body}</div>
+                  <div className="selectable text-sm whitespace-pre-wrap break-words">{n.body}</div>
                 </div>
               )}
               <div className="flex items-center gap-2 mt-3 text-[11px] text-muted">

@@ -338,3 +338,8 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (display-mode: standalone) {
   html, body { overscroll-behavior-y: none; }
 }
+
+/* Taps should not select text (blue highlight). Inputs and note text stay selectable. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"], .selectable { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+button, a { touch-action: manipulation; }

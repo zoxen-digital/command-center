@@ -61,10 +61,12 @@ export const POST = route(async (req) => {
     if (b.status !== "done" && b.status !== "missed") throw new Error("Invalid status");
     await TrackerDay.updateOne(key, { $set: { status: b.status } }, { upsert: true });
   } else {
-    const cur = ((await TrackerDay.findOne(key).lean()) as any)?.amount || 0;
-    const amount = Math.round(Math.max(0, "add" in b ? cur + Number(b.add) : Number(b.amount)) * 100) / 100;
-    if (!Number.isFinite(amount)) throw new Error("Invalid amount");
-    await TrackerDay.updateOne(key, { $set: { amount } }, { upsert: true });
+    const n = Number("add" in b ? b.add : b.amount);
+    if (!Number.isFinite(n)) throw new Error("Invalid amount");
+    if ("add" in b) {
+      const r = (await TrackerDay.findOneAndUpdate(key, { $inc: { amount: n } }, { upsert: true, new: true }).lean()) as any;
+      if (r.amount < 0) await TrackerDay.updateOne(key, { $set: { amount: 0 } });
+    } else await TrackerDay.updateOne(key, { $set: { amount: Math.max(0, n) } }, { upsert: true });
   }
   return { ok: true };
 });

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-export async function api<T = any>(url: string, method = "GET", body?: unknown): Promise<T> {
+export async function api<T = any>(url: string, method = "GET", body?: unknown, opts: { silent?: boolean } = {}): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -11,7 +11,7 @@ export async function api<T = any>(url: string, method = "GET", body?: unknown):
   if (res.status === 401 && window.location.pathname !== "/login") window.location.assign("/login");
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data?.error) throw new Error(data?.error || `Request failed (${res.status})`);
-  if (method !== "GET") window.dispatchEvent(new Event("zx:changed"));
+  if (method !== "GET" && !opts.silent) window.dispatchEvent(new Event("zx:changed"));
   return data as T;
 }
 

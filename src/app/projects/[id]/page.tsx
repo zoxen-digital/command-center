@@ -146,7 +146,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
               {data.notes.map((n) => (
                 <div key={n._id} className="group rounded-xl bg-surface-2 p-3 text-sm relative">
                   {n.title && <div className="font-semibold">{n.title}</div>}
-                  <div className="whitespace-pre-wrap">{n.body}</div>
+                  <div className="selectable whitespace-pre-wrap">{n.body}</div>
                   <div className="text-[10px] text-muted mt-1">{new Date(n.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</div>
                   <button onClick={() => api(`/api/notes/${n._id}`, "DELETE")} className="absolute top-2 right-2 lg:opacity-0 lg:group-hover:opacity-100 text-muted hover:text-red-500"><Trash2 size={13} /></button>
                 </div>
