@@ -1,5 +1,6 @@
 import { route, today } from "@/lib/api";
 import { Transaction, MoneyPlan, plain } from "@/lib/db";
+import { understand } from "@/lib/money-ai";
 
 export const dynamic = "force-dynamic";
 const TYPES = ["income", "expense", "save", "unsave"];
@@ -43,6 +44,15 @@ export const POST = route(async (req) => {
     if ("saveTarget" in b) p.saveTarget = Math.max(0, Number(b.saveTarget) || 0);
     await p.save();
     return { ok: true };
+  }
+  if (b.action === "chat") {
+    const text = String(b.text || "").trim().slice(0, 500);
+    if (!text) throw new Error("Write something");
+    const { date } = await today();
+    const r = await understand(text, date);
+    if (!r.entries.length) throw new Error("Amount nahi mila. Jaise: 500 fuel");
+    const saved = await Transaction.insertMany(r.entries);
+    return { entries: plain(saved), source: r.source };
   }
   const amount = Number(b.amount);
   if (!TYPES.includes(b.type)) throw new Error("Invalid type");

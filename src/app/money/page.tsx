@@ -51,10 +51,21 @@ export default function MoneyPage() {
       setBusy(false);
     }
   }
-  function submit(e: React.FormEvent) {
+  // Enter: the server (free AI, or the built-in parser as backup) reads the message and adds the entries.
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!preview) return toast("Amount nahi mila. Jaise: 500 fuel", "err");
-    add(preview);
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    try {
+      const r = await api<{ entries: Tx[]; source: string }>("/api/money", "POST", { action: "chat", text });
+      toast(r.entries.map((t) => `${TYPE_LABEL[t.type]} ${money(t.amount)}${t.type === "expense" ? ` ${t.category}` : ""}`).join(" · "));
+      setText("");
+      input.current?.focus();
+    } catch (err) {
+      toast((err as Error).message, "err");
+    } finally {
+      setBusy(false);
+    }
   }
   async function remove(id: string) {
     if (!confirm("Delete this entry?")) return;
@@ -89,7 +100,7 @@ export default function MoneyPage() {
         <div className="flex gap-2">
           <input ref={input} className="input !h-12 !rounded-full !text-base" placeholder="aaj 500 fuel par lag gaye · salary aayi 80k · 5000 save kiye"
             value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn btn-primary !h-12 !w-12 !px-0 shrink-0" disabled={busy || !text.trim()} aria-label="Add"><Send size={18} /></button>
+          <button className="btn btn-primary !h-12 !w-12 !px-0 shrink-0" disabled={busy || !text.trim()} aria-label="Add">{busy ? <span className="size-4 rounded-full border-2 border-white/40 border-t-white animate-spin" /> : <Send size={18} />}</button>
         </div>
         {preview ? (
           <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
@@ -97,9 +108,10 @@ export default function MoneyPage() {
             <b>{money(preview.amount)}</b>
             {preview.type === "expense" || preview.type === "income" ? <span className="chip">{preview.category}</span> : null}
             <span className="chip">{preview.date === data.today ? "Today" : fmtDate(preview.date)}</span>
-            <button type="button" className="text-xs text-muted hover:text-fg underline ml-auto" onClick={() => setManual(preview)}>Change</button>
+            <span className="text-xs text-muted ml-auto">Quick guess · Enter to add</span>
+            <button type="button" className="text-xs text-muted hover:text-fg underline" onClick={() => setManual(preview)}>Change</button>
           </div>
-        ) : text.trim() ? <p className="text-xs text-muted mt-3">Amount likho, jaise “500 fuel”.</p> : (
+        ) : text.trim() ? <p className="text-xs text-muted mt-3">Enter dabao, AI samajh lega.</p> : (
           <div className="flex flex-wrap gap-2 mt-3">
             {["500 fuel", "salary aayi 80k", "5000 save kiye", "bijli ka bill 4500"].map((s) => <button type="button" key={s} className="chip hover:text-fg" onClick={() => setText(s)}>{s}</button>)}
           </div>
