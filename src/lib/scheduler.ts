@@ -1,4 +1,4 @@
-import { Task, Notification, getSettings, dbConnect } from "./db";
+import { Task, Notification, PlannedMoney, getSettings, dbConnect } from "./db";
 import { nowIn, toMinutes, fmtTime, addDays } from "./dates";
 import { occurrencesBetween, overdue, type Occurrence } from "./tasks";
 import { sendMail, mailEnabled, esc, row, appUrl } from "./mailer";
@@ -64,6 +64,26 @@ export async function tick() {
       }
     }
     log.push("morning digest");
+  }
+
+  // 2b) Planned money due today (sent from the morning digest time onwards)
+  if (now >= toMinutes(s.digestTime || "08:00")) {
+    const due = await PlannedMoney.find({ done: false, reminded: false, date: { $ne: null, $lte: today } }).lean();
+    for (const p of due as any[]) {
+      const claimed = await PlannedMoney.updateOne({ _id: p._id, reminded: false }, { reminded: true });
+      if (!claimed.modifiedCount) continue;
+      const amt = `Rs ${Math.round(p.amount).toLocaleString("en-PK")}`;
+      const title = `💸 ${p.date < today ? "Overdue" : "Today"}: ${amt} · ${p.category}`;
+      await Notification.create({ title, body: p.note });
+      if (canMail) {
+        try {
+          await sendMail({ to, subject: title, heading: `${amt} for ${p.category}`, html: row(esc(p.note)) + row(`Planned for ${esc(p.date)}`, true), button: { label: "Open Money", url: appUrl("/money") } });
+        } catch (e) {
+          log.push(`plan mail failed: ${(e as Error).message}`);
+        }
+      }
+      log.push(`money plan: ${p.note}`);
+    }
   }
 
   // 3) Evening review

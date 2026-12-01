@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useApi, api } from "@/lib/client";
 import { fmtDate, parseYmd, ymd } from "@/lib/dates";
-import { parseMoney, money, CATEGORY_NAMES, TYPE_LABEL, type Tx, type TxType } from "@/lib/money";
+import { parseMoney, money, CATEGORY_NAMES, TYPE_LABEL, type Planned, type Tx, type TxType } from "@/lib/money";
 import { Modal, SetupError, Empty } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, PiggyBank, Send, Target, Trash2, Wallet, Pencil } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, Check, ChevronLeft, ChevronRight, PiggyBank, Send, Target, Trash2, Wallet, Pencil } from "lucide-react";
 
-type Data = { today: string; month: string; balance: number; savings: number; transactions: (Tx & { _id: string })[]; budgets: { category: string; limit: number }[]; saveTarget: number };
+type Data = { today: string; month: string; balance: number; savings: number; transactions: (Tx & { _id: string })[]; budgets: { category: string; limit: number }[]; saveTarget: number; planned: Planned[] };
 
 const TYPE_COLOR: Record<TxType, string> = { income: "#10b981", expense: "#e5484d", save: "#6c3bf5", unsave: "#f59e0b" };
 
@@ -58,7 +58,7 @@ export default function MoneyPage() {
     setBusy(true);
     try {
       const r = await api<{ entries: Tx[]; source: string }>("/api/money", "POST", { action: "chat", text });
-      toast(r.entries.map((t) => `${TYPE_LABEL[t.type]} ${money(t.amount)}${t.type === "expense" ? ` ${t.category}` : ""}`).join(" · "));
+      toast(r.entries.map((t) => `${t.planned ? `Planned${t.date ? ` ${fmtDate(t.date, { day: "numeric", month: "short" })}` : ""}:` : TYPE_LABEL[t.type]} ${money(t.amount)}${t.type === "expense" ? ` ${t.category}` : ""}`).join(" · "));
       setText("");
       input.current?.focus();
     } catch (err) {
@@ -104,16 +104,16 @@ export default function MoneyPage() {
         </div>
         {preview ? (
           <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
-            <span className="chip" style={{ color: TYPE_COLOR[preview.type], background: `${TYPE_COLOR[preview.type]}18` }}>{TYPE_LABEL[preview.type]}</span>
+            <span className="chip" style={{ color: TYPE_COLOR[preview.type], background: `${TYPE_COLOR[preview.type]}18` }}>{preview.planned ? "Planned" : TYPE_LABEL[preview.type]}</span>
             <b>{money(preview.amount)}</b>
             {preview.type === "expense" || preview.type === "income" ? <span className="chip">{preview.category}</span> : null}
-            <span className="chip">{preview.date === data.today ? "Today" : fmtDate(preview.date)}</span>
+            <span className="chip">{!preview.date ? "No date" : preview.date === data.today ? "Today" : fmtDate(preview.date)}</span>
             <span className="text-xs text-muted ml-auto">Quick guess · Enter to add</span>
             <button type="button" className="text-xs text-muted hover:text-fg underline" onClick={() => setManual(preview)}>Change</button>
           </div>
         ) : text.trim() ? <p className="text-xs text-muted mt-3">Enter dabao, AI samajh lega.</p> : (
           <div className="flex flex-wrap gap-2 mt-3">
-            {["500 fuel", "salary aayi 80k", "5000 save kiye", "bijli ka bill 4500"].map((s) => <button type="button" key={s} className="chip hover:text-fg" onClick={() => setText(s)}>{s}</button>)}
+            {["500 fuel", "salary aayi 80k", "5000 save kiye", "15 tarikh ko 15k trading mein lagane hain"].map((s) => <button type="button" key={s} className="chip hover:text-fg" onClick={() => setText(s)}>{s}</button>)}
           </div>
         )}
       </form>
@@ -125,6 +125,8 @@ export default function MoneyPage() {
         <Stat icon={<ArrowDownLeft size={20} />} color="#10b981" label="Income" value={money(income)} sub="this month" />
         <Stat icon={<ArrowUpRight size={20} />} color="#e5484d" label="Spent" value={money(spent)} sub={budgetTotal ? `of ${money(budgetTotal)} budget` : "this month"} />
       </div>
+
+      <Upcoming items={data.planned} today={data.today} balance={data.balance} />
 
       <div className="flex items-center justify-between">
         <button className="btn btn-ghost !w-10 !px-0" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft size={18} /></button>
@@ -283,6 +285,76 @@ function PlanModal({ open, data, onClose }: { open: boolean; data: Data; onClose
         <div className="flex items-center justify-between pt-2">
           <span className="text-sm text-muted">Total plan: <b className="text-fg">{money(total)}</b> / month</span>
           <div className="flex gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary">Save plan</button></div>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function Upcoming({ items, today, balance }: { items: Planned[]; today: string; balance: number }) {
+  const [edit, setEdit] = useState<Planned | null>(null);
+  const { toast } = useApp();
+  if (!items.length) return null;
+  const out = items.filter((p) => p.type === "expense" || p.type === "save").reduce((n, p) => n + p.amount, 0);
+  const inc = items.filter((p) => p.type === "income").reduce((n, p) => n + p.amount, 0);
+
+  async function act(body: Record<string, unknown>, msg: string) {
+    try {
+      await api("/api/money", "POST", body);
+      toast(msg);
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  }
+
+  return (
+    <section className="card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 className="font-bold text-heading flex items-center gap-2"><CalendarClock size={18} className="text-amber-500" /> Upcoming</h2>
+        <span className="text-xs text-muted">After these: <b className={balance - out + inc < 0 ? "text-red-500" : "text-fg"}>{money(balance - out + inc)}</b> in hand</span>
+      </div>
+      <div className="space-y-1">
+        {items.map((p) => {
+          const late = p.date && p.date < today;
+          const due = p.date === today;
+          return (
+            <div key={p._id} className={`flex items-center gap-3 px-2 py-2.5 rounded-2xl ${late ? "bg-red-500/5" : due ? "bg-amber-500/10" : "hover:bg-surface-2"}`}>
+              <button onClick={() => setEdit(p)} className="flex-1 min-w-0 text-left">
+                <div className="text-sm font-semibold">{p.category} · {money(p.amount)}</div>
+                <div className="text-xs text-muted truncate">
+                  <span className={late ? "text-red-500 font-semibold" : due ? "text-amber-600 font-semibold" : ""}>{!p.date ? "No date" : late ? `Overdue · ${fmtDate(p.date)}` : due ? "Today" : fmtDate(p.date, { weekday: "short", day: "numeric", month: "short" })}</span> · {p.note}
+                </div>
+              </button>
+              <button className="btn btn-sm text-white bg-emerald-500 hover:bg-emerald-600" onClick={() => act({ action: "planDone", id: p._id }, `Recorded: ${money(p.amount)} ${p.category}`)}><Check size={14} strokeWidth={3} /> Done</button>
+            </div>
+          );
+        })}
+      </div>
+      <PlanEdit value={edit} onClose={() => setEdit(null)} onSave={(b, msg) => { setEdit(null); act(b, msg); }} />
+    </section>
+  );
+}
+
+function PlanEdit({ value, onClose, onSave }: { value: Planned | null; onClose: () => void; onSave: (b: Record<string, unknown>, msg: string) => void }) {
+  const [f, setF] = useState({ amount: "", date: "", note: "", category: "Other" });
+  useEffect(() => { if (value) setF({ amount: String(value.amount), date: value.date || "", note: value.note, category: value.category }); }, [value]);
+  if (!value) return null;
+  return (
+    <Modal open onClose={onClose} title="Planned money">
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSave({ action: "planUpdate", id: value._id, amount: Number(f.amount), date: f.date, note: f.note, category: f.category }, "Plan saved"); }}>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className="label" htmlFor="pa">Amount (Rs)</label><input id="pa" type="number" min="0" step="any" className="input" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
+          <div><label className="label" htmlFor="pd">Date (reminder)</label><input id="pd" type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+          <div className="col-span-2"><label className="label" htmlFor="pc">Category</label>
+            <select id="pc" className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([f.category, ...CATEGORY_NAMES])].map((c) => <option key={c}>{c}</option>)}</select>
+          </div>
+        </div>
+        <div><label className="label" htmlFor="pn">Note</label><input id="pn" className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+        <div className="flex items-center gap-2">
+          <button type="button" className="btn btn-danger !px-3" aria-label="Delete plan" onClick={() => confirm("Delete this plan?") && onSave({ action: "planDelete", id: value._id }, "Plan removed")}><Trash2 size={16} /></button>
+          <div className="flex-1" />
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary">Save</button>
         </div>
       </form>
     </Modal>

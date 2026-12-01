@@ -11,20 +11,26 @@ function clean(list: any[], today: string, raw: string): Tx[] {
   for (const e of Array.isArray(list) ? list.slice(0, 10) : []) {
     const amount = Math.round(Number(e?.amount) * 100) / 100;
     if (!TYPES.includes(e?.type) || !(amount > 0) || amount > 1e10) continue;
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(e?.date) && e.date <= today && e.date >= addDays(today, -366) ? e.date : today;
+    const planned = e?.planned === true;
+    const ok = /^\d{4}-\d{2}-\d{2}$/.test(e?.date || "");
+    // Plans may be in the future (or have no date yet); records are today or earlier.
+    const date = planned ? (ok && e.date >= today && e.date <= addDays(today, 366) ? e.date : "") : ok && e.date <= today && e.date >= addDays(today, -366) ? e.date : today;
     const category = e.type === "save" || e.type === "unsave" ? "Savings" : CATEGORY_NAMES.includes(e?.category) ? e.category : "Other";
-    out.push({ type: e.type, amount, category, date, note: String(e?.note || raw).slice(0, 300) });
+    out.push({ type: e.type, amount, category, date, note: String(e?.note || raw).slice(0, 300), ...(planned ? { planned: true } : {}) });
   }
   return out;
 }
 
 function prompt(today: string) {
   return `You turn a short personal-finance message (English, Urdu/Hindi in Roman script, or mixed) into ledger entries for a user in Pakistan. Currency is PKR. Today is ${today}.
-Return JSON: {"entries":[{"type":"income|expense|save|unsave","amount":number,"category":string,"date":"YYYY-MM-DD","note":string}]}
+Return JSON: {"entries":[{"type":"income|expense|save|unsave","amount":number,"category":string,"date":"YYYY-MM-DD or empty","note":string,"planned":boolean}]}
+- planned=true when the money has NOT moved yet and is a future plan or obligation ("lagane hain", "dene hain", "will pay", "next week"). For planned, date is the day it is due (future, or today), or "" if no day was said. "15 tarikh" means the 15th of this month (next month if it has passed).
 - expense: money spent or given away. income: money received (salary, client payment, gift received). save: moved into savings. unsave: taken out of savings.
+- Trading, stocks, crypto, forex, gold, committee/BC: type "expense" with category "Investment" (never "save").
 - category, one of: ${CATEGORY_NAMES.join(", ")}. Use "Savings" for save/unsave.
 - amounts: "2k"=2000, "1.5 lakh"=150000. Split a message with several amounts into several entries.
-- "kal" means yesterday here, "parso" two days ago. No date said: today.
+- For things already done: "kal" means yesterday, "parso" two days ago, no date said: today. For plans: "kal" means tomorrow.
+- A number followed by "tarikh"/"th"/"date" is a day of the month, not an amount. "15 ke" with no unit next to a plan usually means 15,000 only if "k"/"hazar" is said; otherwise keep the number as given.
 - note: short English description of that one entry.
 - If there is no amount at all, return {"entries":[]}. Never invent amounts.`;
 }

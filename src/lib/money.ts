@@ -1,9 +1,14 @@
 import { addDays } from "./dates";
 
 export type TxType = "income" | "expense" | "save" | "unsave";
-export type Tx = { _id?: string; type: TxType; amount: number; category: string; note: string; date: string };
+export type Tx = { _id?: string; type: TxType; amount: number; category: string; note: string; date: string; planned?: boolean };
+export type Planned = { _id: string; type: TxType; amount: number; category: string; note: string; date: string | null; done: boolean };
+
+/** Future intent: "lagane hain", "dene hain", "will pay"... */
+const PLANNED = /\b(lagane|lagana|lagaun|dene|dena|deni|karne|karna|bharne|bharna|bhejne|bhejna|lene|lena|kharidna|kharidni|khareedna|plan|planned|will|agle|next|upcoming)\b/i;
 
 export const CATEGORIES: { name: string; words: string[] }[] = [
+  { name: "Investment", words: ["trading", "trade", "stocks", "stock", "shares", "share", "crypto", "bitcoin", "forex", "gold", "sona", "committee", "bc", "invest", "investment", "mutual fund"] },
   { name: "Fuel", words: ["fuel", "petrol", "diesel", "cng", "tanki"] },
   { name: "Food", words: ["food", "khana", "khaana", "lunch", "dinner", "breakfast", "nashta", "chai", "tea", "coffee", "burger", "pizza", "restaurant", "hotel", "shawarma", "biryani", "snacks", "juice"] },
   { name: "Groceries", words: ["grocery", "groceries", "sabzi", "sabji", "ration", "doodh", "milk", "atta", "anday", "fruit", "phal"] },
@@ -31,7 +36,10 @@ const UNSAVE = /\b(savings? se|saving se|bachat se|nikale|nikaale|withdraw)\b/i;
 export function parseMoney(input: string, today: string): Tx | null {
   const raw = input.trim();
   const s = ` ${raw.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/(\d)([a-z₹])/g, "$1 $2")} `;
-  const m = s.match(/(?:rs\.?|₹|pkr)?\s*(\d+(?:\.\d+)?)\s*(k|hazar|hazaar|thousand|lakh|lac|l)?\b\s*(?:rs\.?|rupay|rupees?|rupaye|pkr)?/i);
+  // "15 tarikh" / "15th" is a day of the month, not an amount: take it out first.
+  const dm = s.match(/\s(\d{1,2})\s*(?:tarikh|tareekh|tarik|th|st|nd|rd|date)\b/i);
+  const amountText = dm && Number(dm[1]) <= 31 ? s.replace(dm[0], " ") : s;
+  const m = amountText.match(/(?:rs\.?|₹|pkr)?\s*(\d+(?:\.\d+)?)\s*(k|hazar|hazaar|thousand|lakh|lac|l)?\b\s*(?:rs\.?|rupay|rupees?|rupaye|pkr)?/i);
   if (!m) return null;
   let amount = Number(m[1]);
   const mult = (m[2] || "").toLowerCase();
@@ -44,16 +52,23 @@ export function parseMoney(input: string, today: string): Tx | null {
   else if (SAVE.test(s)) type = "save";
   else if (INCOME.test(s)) type = "income";
 
+  const planned = PLANNED.test(s) || /\b(tomorrow)\b/i.test(s);
   let date = today;
-  if (/\b(kal|yesterday)\b/i.test(s)) date = addDays(today, -1); // money talk is about the past
-  if (/\b(parso|parson)\b/i.test(s)) date = addDays(today, -2);
+  if (/\b(kal|yesterday|tomorrow)\b/i.test(s)) date = addDays(today, planned ? 1 : -1); // "kal" = past unless it is a plan
+  if (/\b(parso|parson)\b/i.test(s)) date = addDays(today, planned ? 2 : -2);
+  if (dm && Number(dm[1]) <= 31) {
+    const t = new Date(today + "T00:00");
+    let d = new Date(t.getFullYear(), t.getMonth(), Number(dm[1]));
+    if (planned && d < t) d = new Date(t.getFullYear(), t.getMonth() + 1, Number(dm[1]));
+    date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  } else if (planned && date === today && !/\b(aaj|aj|today)\b/i.test(s)) date = "";
 
   let category = type === "income" ? (/\b(salary|tankhwa|tankha)\b/i.test(s) ? "Salary" : "Other") : "Other";
   if (type === "expense") {
     for (const c of CATEGORIES) if (c.words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(s))) { category = c.name; break; }
   }
   if (type === "save" || type === "unsave") category = "Savings";
-  return { type, amount: Math.round(amount * 100) / 100, category, note: raw, date };
+  return { type, amount: Math.round(amount * 100) / 100, category, note: raw, date, ...(planned ? { planned: true } : {}) };
 }
 
 export const money = (n: number) => `Rs ${Math.round(n).toLocaleString("en-PK")}`;

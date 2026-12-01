@@ -139,6 +139,19 @@ const MoneyPlanSchema = new Schema(
   { key: { type: String, default: "main", unique: true }, budgets: { type: [{ category: String, limit: Number }], default: [] }, saveTarget: { type: Number, default: 0 } },
   opts,
 );
+const PlannedMoneySchema = new Schema(
+  {
+    type: { type: String, enum: ["income", "expense", "save", "unsave"], default: "expense" },
+    amount: { type: Number, required: true },
+    category: { type: String, default: "Other" },
+    note: { type: String, default: "" },
+    date: { type: String, default: null },
+    done: { type: Boolean, default: false },
+    reminded: { type: Boolean, default: false },
+  },
+  opts,
+);
+export const PlannedMoney = models.PlannedMoney || model("PlannedMoney", PlannedMoneySchema);
 export const Transaction = models.Transaction || model("Transaction", TransactionSchema);
 export const MoneyPlan = models.MoneyPlan || model("MoneyPlan", MoneyPlanSchema);
 
