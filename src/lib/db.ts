@@ -125,6 +125,23 @@ const TrackerDaySchema = new Schema(
   opts,
 );
 TrackerDaySchema.index({ trackerId: 1, day: 1 }, { unique: true });
+const TransactionSchema = new Schema(
+  {
+    type: { type: String, enum: ["income", "expense", "save", "unsave"], required: true },
+    amount: { type: Number, required: true },
+    category: { type: String, default: "Other" },
+    note: { type: String, default: "" },
+    date: { type: String, required: true, index: true },
+  },
+  opts,
+);
+const MoneyPlanSchema = new Schema(
+  { key: { type: String, default: "main", unique: true }, budgets: { type: [{ category: String, limit: Number }], default: [] }, saveTarget: { type: Number, default: 0 } },
+  opts,
+);
+export const Transaction = models.Transaction || model("Transaction", TransactionSchema);
+export const MoneyPlan = models.MoneyPlan || model("MoneyPlan", MoneyPlanSchema);
+
 export const Tracker = models.Tracker || model("Tracker", TrackerSchema);
 export const TrackerDay = models.TrackerDay || model("TrackerDay", TrackerDaySchema);
 
