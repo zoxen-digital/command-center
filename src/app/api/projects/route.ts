@@ -1,3 +1,4 @@
+import { syncStudio } from "@/lib/studio";
 import { route, pick } from "@/lib/api";
 import { PROJECT_FIELDS } from "@/lib/fields";
 import { Project, Activity, plain } from "@/lib/db";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 
 export const GET = route(async () => {
+  await syncStudio();
   const [projects, stats] = await Promise.all([Project.find().sort({ order: 1, createdAt: 1 }).lean(), projectStats()]);
   return plain(projects).map((p: any) => {
     const st = stats.get(String(p._id)) || { total: 0, done: 0 };

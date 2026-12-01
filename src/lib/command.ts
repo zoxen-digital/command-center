@@ -33,7 +33,7 @@ Rules: one message may hold several actions. Match project and tracker names loo
 export async function runCommand(text: string) {
   const s = await getSettings();
   const { date: today, minutes } = nowIn(s.timezone || "Asia/Karachi");
-  const [projects, trackers] = await Promise.all([Project.find({}, { name: 1, phases: 1 }).lean(), Tracker.find({}, { name: 1, kind: 1, unit: 1 }).lean()]);
+  const [projects, trackers] = await Promise.all([Project.find({}, { name: 1, phases: 1, source: 1 }).lean(), Tracker.find({}, { name: 1, kind: 1, unit: 1 }).lean()]);
   const pmap = new Map((projects as any[]).map((p) => [String(p._id), p]));
   const tmap = new Map((trackers as any[]).map((t) => [String(t._id), t]));
   const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -85,6 +85,8 @@ export async function runCommand(text: string) {
         await TrackerDay.updateOne({ trackerId: a.trackerId, day: today }, { $inc: { amount: Number(a.amount) } }, { upsert: true });
         const t = tmap.get(a.trackerId);
         done.push(`${t.name}: +${Number(a.amount)} ${t.unit}`);
+      } else if ((a.kind === "progress" || a.kind === "phase") && pmap.get(a.projectId)?.source === "studio") {
+        done.push(`${pmap.get(a.projectId).name}: progress Studio mein badlo`);
       } else if (a.kind === "progress" && pmap.has(a.projectId) && Number.isFinite(Number(a.progress))) {
         const v = Math.max(0, Math.min(100, Math.round(Number(a.progress))));
         await Project.updateOne({ _id: a.projectId }, { progress: v });

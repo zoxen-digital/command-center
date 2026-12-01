@@ -1,3 +1,4 @@
+import { syncStudio } from "@/lib/studio";
 import { route, pick, today, type Ctx } from "@/lib/api";
 import { Project, Task, Note, Activity, plain } from "@/lib/db";
 import { projectStats, projectProgress, occurrencesBetween, overdue, backlog } from "@/lib/tasks";
@@ -7,6 +8,7 @@ import { PROJECT_FIELDS } from "@/lib/fields";
 export const dynamic = "force-dynamic";
 
 export const GET = route<Ctx>(async (_req, { params }) => {
+  await syncStudio();
   const { id } = await params;
   const p = await Project.findById(id).lean();
   if (!p) throw new Error("Project not found");
@@ -32,7 +34,9 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
   const body = await req.json();
   const before = await Project.findById(id);
   if (!before) throw new Error("Project not found");
-  const p = await Project.findByIdAndUpdate(id, pick(body, PROJECT_FIELDS), { new: true });
+  const update = pick(body, PROJECT_FIELDS);
+  if (before.source === "studio") for (const k of ["name", "category", "status", "phases", "phase", "progress", "color", "url", "folder"]) delete update[k]; // edited in Studio
+  const p = await Project.findByIdAndUpdate(id, update, { new: true });
   const { date } = await today();
   if ("phase" in body && body.phase !== before.phase) {
     await Activity.create({ day: date, projectId: id, text: `Phase → ${p.phases[p.phase] ?? body.phase}` });

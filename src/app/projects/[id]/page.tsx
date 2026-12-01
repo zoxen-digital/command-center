@@ -74,7 +74,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
               {p.url && <a href={p.url} target="_blank" className="inline-flex items-center gap-1 hover:text-fg"><ExternalLink size={12} /> {p.url.replace(/^https?:\/\//, "")}</a>}
               <span>{p.tasksDone}/{p.tasksTotal} tasks done</span>
             </div>
-            <ProgressSlider id={id} value={p.pct} manual={typeof p.progress === "number"} color={p.color} />
+            {p.source === "studio" ? (
+              <p className="mt-3 text-xs text-muted inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5">🎮 Zoxen Studio se aa raha hai. Progress aur stage Studio mein badlo, yahan apne aap update hoga.</p>
+            ) : <ProgressSlider id={id} value={p.pct} manual={typeof p.progress === "number"} color={p.color} />}
           </div>
           <div className="flex gap-2">
             <button className="btn btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>
@@ -88,7 +90,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             const state = i < p.phase ? "done" : i === p.phase ? "now" : "next";
             return (
               <div key={ph + i} className="flex items-center gap-1 flex-1 min-w-28">
-                <button onClick={() => setPhase(i)} title="Set as current phase"
+                <button onClick={() => p.source !== "studio" && setPhase(i)} disabled={p.source === "studio"} title={p.source === "studio" ? "Change it in Zoxen Studio" : "Set as current phase"}
                   className={`flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold w-full transition ${state === "now" ? "text-white" : state === "done" ? "text-fg bg-surface-2" : "text-muted border border-dashed border-line hover:text-fg"}`}
                   style={state === "now" ? { background: p.color } : undefined}>
                   <span className={`size-5 rounded-full flex items-center justify-center text-[10px] shrink-0 ${state === "now" ? "bg-white/25" : state === "done" ? "" : "bg-surface-2"}`} style={state === "done" ? { background: p.color, color: "#fff" } : undefined}>

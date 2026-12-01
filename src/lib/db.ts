@@ -28,6 +28,8 @@ const ProjectSchema = new Schema(
     deadline: { type: String, default: null },
     priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
     order: { type: Number, default: 0 },
+    source: { type: String, default: "" }, // "studio" = mirrored from Zoxen Studio, edited there
+    studioId: { type: String, default: null, index: true },
   },
   opts,
 );

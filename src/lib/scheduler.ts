@@ -1,3 +1,4 @@
+import { syncStudio } from "./studio";
 import { Task, Notification, PlannedMoney, getSettings, dbConnect } from "./db";
 import { nowIn, toMinutes, fmtTime, addDays } from "./dates";
 import { occurrencesBetween, overdue, type Occurrence } from "./tasks";
@@ -10,6 +11,7 @@ import { sendMail, mailEnabled, esc, row, appUrl } from "./mailer";
  */
 export async function tick() {
   await dbConnect();
+  await syncStudio(true);
   const s = await getSettings();
   const { date: today, minutes: now } = nowIn(s.timezone || "Asia/Karachi");
   const to = process.env.NOTIFY_EMAIL || s.notifyEmail || "";

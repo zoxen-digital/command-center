@@ -1,3 +1,4 @@
+import { syncStudio } from "@/lib/studio";
 import { route, today } from "@/lib/api";
 import { Project, Activity, Task, getSettings, plain } from "@/lib/db";
 import { occurrencesBetween, overdue, projectStats, projectProgress } from "@/lib/tasks";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 // Everything the home dashboard needs in one request.
 export const GET = route(async () => {
+  await syncStudio();
   const { date, minutes } = await today();
   const s = await getSettings();
   const [todays, week, late, projects, stats, activity, recentDone] = await Promise.all([
