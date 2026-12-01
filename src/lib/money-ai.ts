@@ -6,7 +6,7 @@ const TYPES = ["income", "expense", "save", "unsave"];
 const MODELS = () => [...new Set([process.env.GEMINI_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[])];
 
 /** Keep only well-formed entries; the model's output is never trusted as-is. */
-function clean(list: any[], today: string, raw: string): Tx[] {
+export function clean(list: any[], today: string, raw: string): Tx[] {
   const out: Tx[] = [];
   for (const e of Array.isArray(list) ? list.slice(0, 10) : []) {
     const amount = Math.round(Number(e?.amount) * 100) / 100;

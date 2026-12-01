@@ -150,42 +150,40 @@ function MobileLink({ href, label, icon: I, on }: { href: string; label: string;
 
 function QuickAdd() {
   const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
   const { data: projects } = useApi<any[]>("/api/projects");
   const { openTask, toast } = useApp();
   const p = v.trim() ? parseQuick(v, localToday()) : null;
   const proj = p?.projectQuery ? projects?.find((x) => x.name.toLowerCase().includes(p.projectQuery!.toLowerCase())) : null;
 
+  // AI reads the message: tasks, money, notes, streak check-ins, project progress.
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!p?.title) return;
+    if (!v.trim() || busy) return;
+    setBusy(true);
     try {
-      await api("/api/tasks", "POST", {
-        title: p.title, date: p.date, time: p.time, priority: p.priority || "medium", repeat: p.repeat || "none",
-        projectId: proj?.id || null, ...(p.remindBefore !== undefined ? { remindBefore: p.remindBefore } : {}),
-      });
-      toast(p.date ? `Added for ${p.date === localToday() ? "today" : fmtDate(p.date)}${p.time ? ` at ${fmtTime(p.time)}` : ""}` : "Added to backlog");
+      const r = await api<{ done: string[] }>("/api/command", "POST", { text: v });
+      toast(r.done.join(" · "));
       setV("");
     } catch (err) {
       toast((err as Error).message, "err");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <form onSubmit={submit} className="order-last basis-full sm:order-none sm:basis-auto sm:flex-1 relative max-w-2xl">
-      <Plus size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
-      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Quick add: “Gym roz 7am”, “Invoice fri 3pm #crm”"
+      {busy ? <span className="absolute left-4 top-1/2 -translate-y-1/2 size-4 rounded-full border-2 border-line border-t-[#2639e8] animate-spin" /> : <Sparkles size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6c3bf5]" />}
+      <input value={v} onChange={(e) => setV(e.target.value)} disabled={busy} placeholder="Kuch bhi likho: kal 5 baje call · 500 fuel · game 60% · 1L paani"
         className="input !rounded-full !pl-11 !pr-14 sm:!pr-24 !h-11" />
       <button type="button" onClick={() => openTask(p ? { title: p.title, date: p.date, time: p.time, projectId: proj?.id ?? null } : undefined)}
         className="absolute right-1.5 top-1/2 -translate-y-1/2 btn btn-primary btn-sm !px-3" aria-label="Add with details"><span className="hidden sm:inline">Details</span><SlidersHorizontal size={14} className="sm:hidden" /></button>
-      {p?.title && (
+      {v.trim() && !busy && (
         <div className="absolute left-0 right-0 top-full mt-2 card !rounded-2xl px-4 py-2.5 text-xs flex flex-wrap gap-2 items-center pop">
-          <span className="font-semibold text-fg">{p.title}</span>
-          <span className="chip">{p.date ? (p.date === localToday() ? "Today" : fmtDate(p.date)) : "Backlog"}</span>
-          {p.time && <span className="chip">{fmtTime(p.time)}</span>}
-          {p.repeat && <span className="chip">↻ {p.repeat}</span>}
-          {p.priority && <span className="chip">!{p.priority}</span>}
-          {p.projectQuery && <span className="chip" style={proj ? { color: proj.color } : undefined}>#{proj?.name || `${p.projectQuery} (not found)`}</span>}
-          <span className="text-muted ml-auto">Enter ↵ to add</span>
+          <Sparkles size={13} className="text-[#6c3bf5]" />
+          <span className="text-muted">AI samjhega: task, paisa, note, streak ya project progress</span>
+          <span className="text-muted ml-auto">Enter ↵</span>
         </div>
       )}
     </form>

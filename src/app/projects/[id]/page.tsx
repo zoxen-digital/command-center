@@ -1,5 +1,5 @@
 "use client";
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApi, api } from "@/lib/client";
@@ -74,6 +74,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
               {p.url && <a href={p.url} target="_blank" className="inline-flex items-center gap-1 hover:text-fg"><ExternalLink size={12} /> {p.url.replace(/^https?:\/\//, "")}</a>}
               <span>{p.tasksDone}/{p.tasksTotal} tasks done</span>
             </div>
+            <ProgressSlider id={id} value={p.pct} manual={typeof p.progress === "number"} color={p.color} />
           </div>
           <div className="flex gap-2">
             <button className="btn btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>
@@ -165,6 +166,41 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         </div>
       </div>
       <ProjectModal open={edit} project={p} onClose={() => setEdit(false)} />
+    </div>
+  );
+}
+
+/** Drag to set progress. Saves a moment after you let go; "Auto" goes back to progress from tasks. */
+function ProgressSlider({ id, value, manual, color }: { id: string; value: number; manual: boolean; color: string }) {
+  const [v, setV] = useState(value);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { toast } = useApp();
+  useEffect(() => setV(value), [value]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function change(n: number) {
+    setV(n);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      try {
+        await api(`/api/projects/${id}`, "PATCH", { progress: n });
+      } catch (e) {
+        toast((e as Error).message, "err");
+      }
+    }, 500);
+  }
+
+  return (
+    <div className="mt-4 max-w-md">
+      <div className="flex items-center justify-between text-xs mb-1.5">
+        <label htmlFor="prog" className="font-semibold">Progress <span className="font-display text-base ml-1" style={{ color }}>{v}%</span></label>
+        {manual ? (
+          <button className="text-muted hover:text-fg" onClick={async () => { clearTimeout(timer.current); await api(`/api/projects/${id}`, "PATCH", { progress: null }); toast("Progress now comes from tasks"); }}>Auto (from tasks)</button>
+        ) : <span className="text-muted">Auto from tasks · drag to set</span>}
+      </div>
+      <input id="prog" type="range" min={0} max={100} step={5} value={v} onChange={(e) => change(Number(e.target.value))}
+        className="w-full h-2 rounded-full appearance-none cursor-pointer" style={{ accentColor: color, background: `linear-gradient(90deg, ${color} ${v}%, var(--surface-2) ${v}%)` }} />
+      <div className="flex justify-between text-[10px] text-muted mt-1">{[0, 25, 50, 75, 100].map((n) => <button key={n} onClick={() => change(n)} className="hover:text-fg">{n}%</button>)}</div>
     </div>
   );
 }
