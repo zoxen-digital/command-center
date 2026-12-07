@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApi, api, showNotice } from "@/lib/client";
 import { SetupError } from "@/components/ui";
 import { useApp } from "@/components/Providers";
+import PushSetup from "@/components/PushSetup";
 import { Mail, BellRing, Sunrise, Moon, User, CheckCircle2, XCircle } from "lucide-react";
 
 export default function SettingsPage() {
@@ -83,6 +84,8 @@ export default function SettingsPage() {
         </Row>
         <button className="btn btn-outline" onClick={testMail} disabled={!data.mailReady}>Send test email</button>
       </section>
+
+      <PushSetup />
 
       <section className="card p-6 space-y-3">
         <h2 className="font-bold text-heading flex items-center gap-2"><BellRing size={18} /> Browser notifications</h2>

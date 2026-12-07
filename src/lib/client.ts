@@ -52,9 +52,9 @@ export function localToday() {
 }
 
 /** Show a system notification. Android Chrome needs the service worker for this; desktop can use the constructor. */
-export async function showNotice(title: string, body: string) {
+export async function showNotice(title: string, body: string, tag?: string) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
-  const opts = { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png" };
+  const opts = { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", ...(tag ? { tag } : {}) };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) return reg.showNotification(title, opts);

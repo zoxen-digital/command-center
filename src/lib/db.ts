@@ -153,6 +153,8 @@ const PlannedMoneySchema = new Schema(
   },
   opts,
 );
+const PushSubSchema = new Schema({ endpoint: { type: String, unique: true }, keys: { p256dh: String, auth: String }, ua: String }, opts);
+export const PushSub = models.PushSub || model("PushSub", PushSubSchema);
 export const PlannedMoney = models.PlannedMoney || model("PlannedMoney", PlannedMoneySchema);
 export const Transaction = models.Transaction || model("Transaction", TransactionSchema);
 export const MoneyPlan = models.MoneyPlan || model("MoneyPlan", MoneyPlanSchema);

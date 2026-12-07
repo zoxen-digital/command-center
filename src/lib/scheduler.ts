@@ -1,4 +1,5 @@
 import { syncStudio } from "./studio";
+import { notify } from "./push";
 import { Task, Notification, PlannedMoney, getSettings, dbConnect } from "./db";
 import { nowIn, toMinutes, fmtTime, addDays } from "./dates";
 import { occurrencesBetween, overdue, type Occurrence } from "./tasks";
@@ -30,7 +31,7 @@ export async function tick() {
     const when = o.remindBefore > 0 && now < toMinutes(o.time) ? `in ${toMinutes(o.time) - now} min` : "now";
     const title = `⏰ ${o.title}`;
     const body = `${fmtTime(o.time)} (${when})${o.project ? ` · ${o.project.name}` : ""}`;
-    await Notification.create({ title, body, taskId: o.id });
+    await notify({ title, body, taskId: o.id, url: "/today" });
     if (canMail && s.emailReminders) {
       try {
         await sendMail({
@@ -52,7 +53,7 @@ export async function tick() {
     s.lastDigest = today;
     await s.save();
     const late = await overdue(today);
-    await Notification.create({ title: "☀️ Good morning", body: `${todays.filter((o) => !o.done).length} tasks today, ${late.length} overdue.` });
+    await notify({ title: "☀️ Good morning", body: `${todays.filter((o) => !o.done).length} tasks today, ${late.length} overdue.` });
     if (canMail) {
       try {
         await sendMail({
@@ -76,7 +77,7 @@ export async function tick() {
       if (!claimed.modifiedCount) continue;
       const amt = `Rs ${Math.round(p.amount).toLocaleString("en-PK")}`;
       const title = `💸 ${p.date < today ? "Overdue" : "Today"}: ${amt} · ${p.category}`;
-      await Notification.create({ title, body: p.note });
+      await notify({ title, body: p.note, url: "/money" });
       if (canMail) {
         try {
           await sendMail({ to, subject: title, heading: `${amt} for ${p.category}`, html: row(esc(p.note)) + row(`Planned for ${esc(p.date)}`, true), button: { label: "Open Money", url: appUrl("/money") } });
@@ -95,7 +96,7 @@ export async function tick() {
     const left = todays.filter((o) => !o.done);
     const tomorrow = await occurrencesBetween(addDays(today, 1), addDays(today, 1));
     const done = todays.length - left.length;
-    await Notification.create({ title: "🌙 Day review", body: `Done ${done}/${todays.length}. Tomorrow: ${tomorrow.length} tasks.` });
+    await notify({ title: "🌙 Day review", body: `Done ${done}/${todays.length}. Tomorrow: ${tomorrow.length} tasks.` });
     if (canMail) {
       try {
         await sendMail({

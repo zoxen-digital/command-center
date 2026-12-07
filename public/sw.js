@@ -1,7 +1,7 @@
 // Command — service worker. Makes the app installable and opens instantly.
 // Pages: network first (always fresh data), falls back to cache when offline.
 // API calls are never cached.
-const CACHE = "command-v2";
+const CACHE = "command-v3";
 const SHELL = ["/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
@@ -30,13 +30,23 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
+// Push from the server: shown even when the app is closed.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Command", {
+    body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: d.tag, renotify: true, data: { url: d.url || "/" },
+  }));
+});
+
 // Clicking a notification opens / focuses the app.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/today";
   e.waitUntil(
-    self.clients.matchAll({ type: "window" }).then((list) => {
-      for (const c of list) if ("focus" in c) return c.focus();
-      return self.clients.openWindow("/today");
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) if ("focus" in c) { c.navigate && c.navigate(url).catch(() => {}); return c.focus(); }
+      return self.clients.openWindow(url);
     }),
   );
 });

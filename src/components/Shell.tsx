@@ -218,7 +218,7 @@ function BellMenu() {
         if (fresh.length) {
           beep();
           for (const n of fresh) {
-            showNotice(n.title, n.body);
+            showNotice(n.title, n.body, String(n._id));
             toast(`${n.title} — ${n.body}`);
           }
           await fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "shown", ids: fresh.map((n: any) => n._id) }) });
