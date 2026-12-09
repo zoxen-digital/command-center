@@ -3,7 +3,7 @@ import { getSettings, plain } from "@/lib/db";
 import { mailEnabled } from "@/lib/mailer";
 
 export const dynamic = "force-dynamic";
-const FIELDS = ["ownerName", "timezone", "notifyEmail", "emailReminders", "digestEnabled", "digestTime", "eveningEnabled", "eveningTime"];
+const FIELDS = ["ownerName", "timezone", "notifyEmail", "emailReminders", "digestEnabled", "digestTime", "eveningEnabled", "eveningTime", "waterReminders", "waterFrom", "waterTo"];
 
 export const GET = route(async () => ({ ...plain((await getSettings()).toJSON()), mailReady: mailEnabled(), smtpUser: process.env.SMTP_USER || "" }));
 

@@ -12,7 +12,7 @@ function setup() {
 }
 
 /** Sends to every subscribed phone/browser. Dead subscriptions are removed. Never throws. */
-export async function sendPush(payload: { title: string; body?: string; url?: string; tag?: string }) {
+export async function sendPush(payload: { title: string; body?: string; url?: string; tag?: string; actions?: { action: string; title: string }[]; data?: Record<string, string> }) {
   if (!setup()) return 0;
   const subs = (await PushSub.find().lean()) as any[];
   let sent = 0;

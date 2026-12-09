@@ -4,7 +4,9 @@ import { useApi, api, showNotice } from "@/lib/client";
 import { SetupError } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import PushSetup from "@/components/PushSetup";
-import { Mail, BellRing, Sunrise, Moon, User, CheckCircle2, XCircle } from "lucide-react";
+import { Droplets, Mail, BellRing, Sunrise, Moon, User, CheckCircle2, XCircle } from "lucide-react";
+
+const HOURS = Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h % 12 || 12}:00 {h < 12 ? "AM" : "PM"}</option>);
 
 export default function SettingsPage() {
   const { data, error } = useApi<any>("/api/settings");
@@ -86,6 +88,17 @@ export default function SettingsPage() {
       </section>
 
       <PushSetup />
+
+      <section className="card p-6 space-y-3">
+        <h2 className="font-bold text-heading flex items-center gap-2"><Droplets size={18} className="text-sky-500" /> Water reminder</h2>
+        <Row icon={<Droplets size={16} />} title="Every hour" sub="A phone notification to drink water. Stops once today’s goal is reached."><Toggle k="waterReminders" /></Row>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className="label" htmlFor="wf">From</label>
+            <select id="wf" className="input" value={f.waterFrom ?? 17} disabled={!f.waterReminders} onChange={(e) => set("waterFrom", Number(e.target.value))}>{HOURS}</select></div>
+          <div><label className="label" htmlFor="wt">Until</label>
+            <select id="wt" className="input" value={f.waterTo ?? 5} disabled={!f.waterReminders} onChange={(e) => set("waterTo", Number(e.target.value))}>{HOURS}</select></div>
+        </div>
+      </section>
 
       <section className="card p-6 space-y-3">
         <h2 className="font-bold text-heading flex items-center gap-2"><BellRing size={18} /> Browser notifications</h2>

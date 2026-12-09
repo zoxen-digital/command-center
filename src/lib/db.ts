@@ -87,6 +87,10 @@ const SettingsSchema = new Schema(
     digestTime: { type: String, default: "08:00" },
     eveningEnabled: { type: Boolean, default: true },
     eveningTime: { type: String, default: "21:30" },
+    waterReminders: { type: Boolean, default: true },
+    waterFrom: { type: Number, default: 17 }, // hour, 24h clock
+    waterTo: { type: Number, default: 5 },
+    lastWaterPing: { type: String, default: "" },
     lastDigest: { type: String, default: "" },
     lastEvening: { type: String, default: "" },
     seeded: { type: Boolean, default: false },

@@ -1,7 +1,7 @@
 // Command — service worker. Makes the app installable and opens instantly.
 // Pages: network first (always fresh data), falls back to cache when offline.
 // API calls are never cached.
-const CACHE = "command-v3";
+const CACHE = "command-v4";
 const SHELL = ["/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
@@ -35,13 +35,24 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || "Command", {
-    body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: d.tag, renotify: true, data: { url: d.url || "/" },
+    body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: d.tag, renotify: true, actions: d.actions || [], data: { ...(d.data || {}), url: d.url || "/" },
   }));
 });
 
 // Clicking a notification opens / focuses the app.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  const data = e.notification.data || {};
+  if (e.action && e.action.startsWith("water:") && data.trackerId) {
+    // "+250 ml" / "+0.5 L" right from the notification
+    const add = Number(e.action.slice(6));
+    e.waitUntil(
+      fetch("/api/streak", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "day", trackerId: data.trackerId, day: data.day, add }) })
+        .then((r) => self.registration.showNotification(r.ok ? `💧 +${add >= 1 ? add + " L" : add * 1000 + " ml"} added` : "💧 Could not save. Open the app.", { tag: "water", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", silent: true, data: { url: "/streak" } }))
+        .catch(() => {}),
+    );
+    return;
+  }
   const url = (e.notification.data && e.notification.data.url) || "/today";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {

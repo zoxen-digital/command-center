@@ -1,5 +1,6 @@
 import { syncStudio } from "./studio";
 import { notify } from "./push";
+import { waterTick } from "./water";
 import { Task, Notification, PlannedMoney, getSettings, dbConnect } from "./db";
 import { nowIn, toMinutes, fmtTime, addDays } from "./dates";
 import { occurrencesBetween, overdue, type Occurrence } from "./tasks";
@@ -87,6 +88,14 @@ export async function tick() {
       }
       log.push(`money plan: ${p.note}`);
     }
+  }
+
+  // 2c) Hourly water reminder (push only)
+  try {
+    const w = await waterTick(s, today, now);
+    if (w) log.push(w);
+  } catch (e) {
+    log.push(`water failed: ${(e as Error).message}`);
   }
 
   // 3) Evening review
